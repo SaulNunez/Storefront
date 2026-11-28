@@ -16,6 +16,9 @@ public interface IReleaseService
     Task<VariantDao> GetVariantAsync(Guid releaseId, Guid variantId);
     Task<VariantDao?> SelectBestVariantAsync(Guid releaseId, CpuArchitecture clientCpu, AndroidScreenDensity? clientDensity = null);
 
+    /// <summary>Counts a download of the application and returns a short-lived link to the binary.</summary>
+    Task<string> GetDownloadLinkAsync(Guid releaseId, Guid variantId);
+
     // Developer portal: every call is scoped to an application the user owns.
     Task<List<ReleaseDao>> GetDeveloperReleasesAsync(Guid applicationId, string userId, TargetPlatform? platform = null, int skip = 0, int take = 10);
     Task<ReleaseDao> GetDeveloperReleaseAsync(Guid applicationId, Guid releaseId, string userId);
@@ -35,6 +38,9 @@ public class ReleaseService(
 
     // Binaries share the icons' bucket but are uploaded without a public ACL.
     private const string BinaryBucket = "application";
+
+    // Long enough to start the download; the link is fetched again for every click.
+    private static readonly TimeSpan DownloadLinkLifetime = TimeSpan.FromMinutes(5);
 
     public async Task<ReleaseDao> GetReleaseAsync(Guid applicationId, Guid releaseId)
     {
@@ -77,6 +83,21 @@ public class ReleaseService(
             .FirstOrDefault();
 
         return matchingVariant != null ? VariantDao.FromEntity(matchingVariant) : null;
+    }
+
+    public async Task<string> GetDownloadLinkAsync(Guid releaseId, Guid variantId)
+    {
+        var release = await releaseRepository.GetReleaseAsync(releaseId);
+        var variant = release?.Variants.FirstOrDefault(v => v.Id == variantId);
+        if (release is null || variant is null)
+        {
+            throw new NotFoundException($"Variant with ID {variantId} not found.");
+        }
+
+        var extension = Path.GetExtension(variant.FileName).ToLowerInvariant();
+        var link = objectStorage.CreateDownloadLink(BinaryBucket, variant.ObjectKeyInStorage, variant.FileName, ContentTypeFor(extension), DownloadLinkLifetime);
+        await applicationRepository.IncrementDownloadCountAsync(release.ApplicationId);
+        return link;
     }
 
     public async Task<List<ReleaseDao>> GetDeveloperReleasesAsync(Guid applicationId, string userId, TargetPlatform? platform = null, int skip = 0, int take = 10)
@@ -281,6 +302,13 @@ public class ReleaseService(
         {
             [".apk"] = ZipSignature,
         },
+    };
+
+    private static string ContentTypeFor(string extension) => extension switch
+    {
+        ".apk" => "application/vnd.android.package-archive",
+        ".zip" => "application/zip",
+        _ => "application/octet-stream",
     };
 
     /// <summary>Keeps the uploaded name readable but safe to use as an object key and download name.</summary>

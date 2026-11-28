@@ -13,6 +13,9 @@ public interface IApplicationRepository
     IQueryable<Application> GetLatestApplications(int maxLength = 10);
     IQueryable<Application> GetMostPopularApplications(int maxLength = 10);
     IQueryable<Application> GetApplicationsByDeveloper(string userId, int take = 10, int skip = 0);
+
+    /// <summary>Adds one to the download count in a single UPDATE, so concurrent downloads aren't lost.</summary>
+    Task IncrementDownloadCountAsync(Guid applicationId);
 }
 
 public class ApplicationRepository(StorefrontDbContext dbContext) : IApplicationRepository
@@ -67,5 +70,12 @@ public class ApplicationRepository(StorefrontDbContext dbContext) : IApplication
             .OrderByDescending(a => a.CreatedAt)
             .Skip(skip)
             .Take(take);
+    }
+
+    public async Task IncrementDownloadCountAsync(Guid applicationId)
+    {
+        await dbContext.Applications
+            .Where(a => a.Id == applicationId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.DownloadCount, a => a.DownloadCount + 1));
     }
 }

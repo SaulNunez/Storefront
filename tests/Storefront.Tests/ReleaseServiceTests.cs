@@ -134,4 +134,29 @@ public class ReleaseServiceTests
         Assert.Empty(_harness.Storage.Objects);
         Assert.Empty(_harness.Application.Releases);
     }
+
+    [Fact]
+    public async Task A_download_is_counted_and_gets_a_link_with_the_file_name_and_type()
+    {
+        var releaseId = await _harness.CreateReleaseAsync(TargetPlatform.Android);
+        var variant = await _harness.UploadAsync(releaseId, "App.apk", FileFor("App.apk"), CpuArchitecture.Universal);
+
+        var link = await _harness.Service.GetDownloadLinkAsync(releaseId, variant.Id);
+
+        Assert.Contains(variant.ObjectKeyInStorage, link);
+        Assert.Contains("filename=App.apk", link);
+        Assert.Contains("type=application/vnd.android.package-archive", link);
+        Assert.Equal(1, _harness.Application.DownloadCount);
+    }
+
+    [Fact]
+    public async Task A_variant_of_another_release_cannot_be_downloaded_through_this_one()
+    {
+        var releaseId = await _harness.CreateReleaseAsync(TargetPlatform.Android, "1.0");
+        var otherReleaseId = await _harness.CreateReleaseAsync(TargetPlatform.Android, "2.0");
+        var variant = await _harness.UploadAsync(otherReleaseId, "App.apk", FileFor("App.apk"), CpuArchitecture.Universal);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _harness.Service.GetDownloadLinkAsync(releaseId, variant.Id));
+        Assert.Equal(0, _harness.Application.DownloadCount);
+    }
 }

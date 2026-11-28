@@ -184,7 +184,12 @@ Roles are enabled (`AddRoles<IdentityRole>()`).
   checks each platform's allowed extensions and the file's leading bytes, and
   records `FileSizeBytes` and `Sha256` while streaming
   (`Services/BinaryUploadStream.cs`). Deleting a variant or release deletes its
-  objects. Icons go to `{applicationId}/listing/icons/store_icon_512.png` in the
+  objects. The store downloads a binary through
+  `GET /api/releases/{releaseId}/variants/{variantId}/download`, which increments
+  `Application.DownloadCount` and redirects to a 5-minute presigned S3 URL that
+  sets the file name and content type as response overrides (the objects carry
+  neither). The Details page links the newest release with binaries per platform.
+  Icons go to `{applicationId}/listing/icons/store_icon_512.png` in the
   same bucket, public-read.
 - Releases are unique per (`ApplicationId`, `Platform`, `VersionId`). Linux
   releases are rejected for now.
@@ -257,13 +262,12 @@ Fix them when they are in scope for your task; mention them otherwise.
    `Administrator`/`Developer` roles or assigns them, so role-gated endpoints
    (including `/Submit`) are unreachable until rows are added to
    `AspNetRoles`/`AspNetUserRoles` by hand.
-3. **`DownloadCount` is never incremented** — there is no download endpoint yet.
-4. **Release/variant submission pages are mockups.** `SubmitController` serves
+3. **Release/variant submission pages are mockups.** `SubmitController` serves
    `Views/Submit/{Android,Mac,Windows}Release` and `MacVariants`, but their forms
    post nowhere. Only `Submit/Index` (create application) is wired up. Release
    management and binary upload exist as an API (`DeveloperReleasesController`)
    for the Angular portal, which doesn't call it yet.
-5. `AppCategoriesController` has no namespace declaration and derives from
+4. `AppCategoriesController` has no namespace declaration and derives from
    `Controller` rather than `ControllerBase`.
 
 ## Working agreements
