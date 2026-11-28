@@ -10,7 +10,8 @@ and each release carries one or more *variants* (per CPU architecture, Android
 screen density, language, min OS version). End users browse a store-like UI and
 download the variant that matches their machine.
 
-Single project, single solution — `Storefront.csproj` / `Storefront.sln`.
+The web app is a single project, `Storefront.csproj`, in `Storefront.sln` alongside the
+tests and the Aspire projects for local development.
 Root namespace: `Storefront`. Target framework: `net10.0`, with
 `Nullable` and `ImplicitUsings` enabled.
 
@@ -44,7 +45,14 @@ Models/StorefrontDbContext.cs
 Views/                     Razor views (Home, Application, Submit, Shared)
 Areas/Identity/Pages/      Scaffolded Identity UI — do not hand-edit unless asked
 wwwroot/                   Static assets; wwwroot/lib is vendored third-party, never edit
+Storefront.AppHost/        Aspire AppHost for local dev (Postgres, RustFS S3, the app, the Angular portal)
+Storefront.ServiceDefaults/ Aspire service defaults (OpenTelemetry, health checks), used by Program.cs
+tests/                     xUnit tests
 ```
+
+`Storefront.csproj` sits at the repo root, so it excludes `tests/**`,
+`Storefront.AppHost/**` and `Storefront.ServiceDefaults/**` via `DefaultItemExcludes`;
+add any new subfolder project there too.
 
 ## Architecture and conventions
 
@@ -227,6 +235,26 @@ via `DefaultItemExcludes`, so keep test code there.
 `.github/workflows/ci.yml` restores, builds, and tests `Storefront.sln` on .NET
 10 for pushes to `main` and for every pull request.
 
+### Local dev with Aspire
+
+`dotnet run --project Storefront.AppHost` starts PostgreSQL (`postgres` + pgweb),
+RustFS as the S3-compatible store (`s3`, fixed host port 9000, console 9001), a
+one-off AWS CLI container (`s3-setup`) that creates the `application` bucket and
+a bucket policy making `*/listing/*` publicly readable, the app on
+http://localhost:5000 (no launchSettings; the AppHost sets the port and
+`ASPNETCORE_ENVIRONMENT=Development`), and the developer portal with `ng serve`
+on 4200 from a sibling checkout (`../storefront-developer-portal`, override
+with `Portal:Path`). It injects `ConnectionStrings:DefaultConnection`,
+`S3:*` including `S3:ServiceUrl`, and `Database:MigrateOnStartup=true`.
+
+- MinIO is not used: its Docker Hub images are gone, and like RustFS it rejects
+  our SSE-S3 (`AES256`) uploads unless a KMS/master key is configured. The
+  AppHost derives `RUSTFS_SSE_S3_MASTER_KEY` from the generated S3 secret.
+- RustFS ignores per-object ACLs, hence the bucket policy for public icons.
+- The AppHost uses NuGet-delivered DCP/dashboard (`AspireUseCliBundle` off,
+  `ASPIRE010` suppressed) so plain `dotnet run` and IDE F5 work without the
+  Aspire CLI.
+
 ### Configuration
 
 - `appsettings.Development.json` holds a local-only placeholder
@@ -241,7 +269,11 @@ via `DefaultItemExcludes`, so keep test code there.
   upload fails until it is supplied via user secrets or environment
   (`S3__KeyId=...`). `S3:PublicUrl` is the public base URL of the `application`
   bucket (e.g. `https://application.s3.us-east-1.amazonaws.com`); an icon upload
-  sets `Application.StoreIconUrl` from it and fails without it.
+  sets `Application.StoreIconUrl` from it and fails without it. `S3:ServiceUrl`
+  (optional) points the client at an S3-compatible store instead of AWS, with
+  path-style addressing.
+- `Database:MigrateOnStartup` (default off; the AppHost sets it) applies EF
+  migrations when the app starts.
 - Never commit connection strings, S3 keys, or other secrets.
 
 ### Migrations
