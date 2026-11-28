@@ -4,8 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- The test project lives under tests/; keep its sources out of the web project. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+    <!-- The test, Aspire AppHost and ServiceDefaults projects live in subfolders; keep their sources out of the web project. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;Storefront.AppHost/**;Storefront.ServiceDefaults/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,6 +23,10 @@
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.2" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Storefront.ServiceDefaults\Storefront.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>
