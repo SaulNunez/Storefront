@@ -2,6 +2,7 @@ using Genbox.HttpBuilders.Enums;
 using Genbox.SimpleS3.AmazonS3;
 using Genbox.SimpleS3.Core.Abstracts;
 using Genbox.SimpleS3.Core.Enums;
+using Genbox.SimpleS3.Core.Network.Requests.Objects;
 using Genbox.SimpleS3.Core.Network.Requests.S3Types;
 
 namespace Storefront.Repositories;
@@ -20,6 +21,13 @@ public interface IApplicationObjectStorageRepository
     Task UploadBinaryAsync(string bucket, string key, Stream file, CancellationToken token = default);
 
     Task DeleteObjectAsync(string bucket, string key);
+
+    /// <summary>
+    /// A presigned GET URL for a private object, valid for <paramref name="expiresIn"/>. The browser saves it
+    /// as <paramref name="fileName"/> with <paramref name="contentType"/>, set as response overrides because
+    /// the objects themselves carry neither.
+    /// </summary>
+    string CreateDownloadLink(string bucket, string key, string fileName, string contentType, TimeSpan expiresIn);
 }
 
 public class ApplicationObjectStorageRepository(Lazy<AmazonS3Client> lazyClient) : IApplicationObjectStorageRepository
@@ -121,5 +129,13 @@ public class ApplicationObjectStorageRepository(Lazy<AmazonS3Client> lazyClient)
         {
             throw new InvalidOperationException($"Deleting {key} from bucket {bucket} failed with status {response.StatusCode}.");
         }
+    }
+
+    public string CreateDownloadLink(string bucket, string key, string fileName, string contentType, TimeSpan expiresIn)
+    {
+        var request = new GetObjectRequest(bucket, key);
+        request.ResponseContentDisposition.Set(ContentDispositionType.Attachment, fileName);
+        request.ResponseContentType.Set(contentType);
+        return client.SignRequest(request, expiresIn);
     }
 }

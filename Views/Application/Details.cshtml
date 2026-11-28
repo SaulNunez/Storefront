@@ -1,18 +1,59 @@
 ﻿@model Storefront.Models.DAO.ApplicationDao
+@using Storefront.Models.DAO
+@using Storefront.Models.Enums
 @{
     ViewData["Title"] = Model.Name;
+
+    // The newest release with at least one binary, per platform.
+    var downloads = Model.Releases
+        .Where(r => r.Variants.Count > 0)
+        .GroupBy(r => r.Platform)
+        .Select(g => g.OrderByDescending(r => r.CreatedAt).First())
+        .OrderBy(r => r.Platform)
+        .ToList();
 }
 
 <div class="jumbotron jumbotron-fluid">
     <div class="container">
         <h1 class="display-4">@Model.Name</h1>
         <p class="lead">@Model.ElevatorPitch</p>
-        <a class="btn btn-primary btn-lg" href="#" role="button">Download</a>
+        @if (downloads.Count > 0)
+        {
+            <a class="btn btn-primary btn-lg" href="#downloads" role="button">Download</a>
+        }
     </div>
 </div>
 <div class="container">
     <section>
         <p>@Model.Description</p>
+    </section>
+    <section id="downloads" class="mb-4">
+        <h2>Download</h2>
+        @if (downloads.Count == 0)
+        {
+            <p class="text-muted">No downloads are available yet.</p>
+        }
+        @foreach (var release in downloads)
+        {
+            <h3 class="h5">@PlatformName(release.Platform) <small class="text-muted">version @release.VersionId</small></h3>
+            <div class="list-group mb-3">
+                @* Current 64-bit builds first, then older and narrower ones. *@
+                @foreach (var variant in release.Variants
+                    .OrderByDescending(v => v.CpuArchitectures.Any(c => c is CpuArchitecture.X64 or CpuArchitecture.Arm64 or CpuArchitecture.Universal))
+                    .ThenBy(v => v.CpuArchitectures.Min()))
+                {
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                       href="/api/releases/@release.Id/variants/@variant.Id/download"
+                       title="@(variant.Sha256 is null ? variant.FileName : $"SHA-256 {variant.Sha256}")">
+                        <span>
+                            @VariantLabel(release.Platform, variant)
+                            <small class="text-muted ms-2">@variant.FileName</small>
+                        </span>
+                        <small class="text-muted">@FormatSize(variant.FileSizeBytes)</small>
+                    </a>
+                }
+            </div>
+        }
     </section>
     <section>
         <h2>Comments</h2>
@@ -22,3 +63,55 @@
         }
     </section>
 </div>
+
+@functions {
+    private static string PlatformName(TargetPlatform platform) => platform switch
+    {
+        TargetPlatform.MacOs => "Mac",
+        _ => platform.ToString(),
+    };
+
+    /// <summary>The same names the developer portal gives its upload slots.</summary>
+    private static string VariantLabel(TargetPlatform platform, VariantDao variant)
+    {
+        var cpus = string.Join(",", variant.CpuArchitectures.Order());
+        var label = (platform, cpus) switch
+        {
+            (TargetPlatform.Windows, "Universal") => "Any CPU",
+            (TargetPlatform.Windows, "X86") => "x86 (32-bit)",
+            (TargetPlatform.Windows, "X64") => "x64",
+            (TargetPlatform.Windows, "Arm64") => "ARM64",
+            (TargetPlatform.Windows, "Arm32") => "ARM 32-bit",
+            (TargetPlatform.MacOs, "Universal") => "Any Mac",
+            (TargetPlatform.MacOs, "X64,Arm64") => "Universal (Apple Silicon and Intel)",
+            (TargetPlatform.MacOs, "Arm64") => "Apple Silicon",
+            (TargetPlatform.MacOs, "X64") => "Intel",
+            (TargetPlatform.MacOs, "X86") => "Intel 32-bit",
+            (TargetPlatform.MacOs, "X86,PowerPC") => "Universal (PowerPC and Intel)",
+            (TargetPlatform.MacOs, "PowerPC") => "PowerPC",
+            (TargetPlatform.MacOs, "M68k") => "Motorola 68k",
+            (TargetPlatform.Android, "Universal") => "Universal APK",
+            (TargetPlatform.Android, "Arm64") => "arm64-v8a",
+            (TargetPlatform.Android, "Arm32") => "armeabi-v7a",
+            (TargetPlatform.Android, "X64") => "x86_64",
+            (TargetPlatform.Android, "X86") => "x86",
+            _ => string.Join(" + ", variant.CpuArchitectures),
+        };
+
+        var extras = new[] { variant.ScreenDensity?.ToString(), variant.Language }.Where(e => e is not null);
+        return string.Join(", ", extras.Prepend(label));
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        string[] units = ["bytes", "KB", "MB", "GB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return unit == 0 ? $"{bytes} bytes" : $"{value:0.0} {units[unit]}";
+    }
+}

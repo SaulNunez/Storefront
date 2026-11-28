@@ -80,6 +80,9 @@ public class ReleaseServiceHarness
             return Task.CompletedTask;
         }
 
+        public string CreateDownloadLink(string bucket, string key, string fileName, string contentType, TimeSpan expiresIn) =>
+            $"https://storage.test/{bucket}/{key}?filename={fileName}&type={contentType}";
+
         public Task UploadAppIcon(string bucket, string key, Stream file, string contentType) => throw new NotSupportedException();
         public Task UploadApplicationScreenshotsAsync(string bucket, string key, Stream file) => throw new NotSupportedException();
     }
@@ -87,6 +90,15 @@ public class ReleaseServiceHarness
     private sealed class InMemoryApplicationRepository(Application application) : IApplicationRepository
     {
         public Application? GetApplication(Guid id) => id == application.Id ? application : null;
+
+        public Task IncrementDownloadCountAsync(Guid applicationId)
+        {
+            if (applicationId == application.Id)
+            {
+                application.DownloadCount++;
+            }
+            return Task.CompletedTask;
+        }
 
         public Application CreateApplication(Application a) => throw new NotSupportedException();
         public Application UpdateApplication(Application a) => throw new NotSupportedException();
