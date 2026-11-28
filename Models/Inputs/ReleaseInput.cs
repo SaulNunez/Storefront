@@ -9,12 +9,14 @@ public record ReleaseInput
     public required string ReleaseNotes { get; init; }
 }
 
+/// <summary>
+/// Metadata for a binary upload. Bound from the query string: the request body is the binary itself.
+/// </summary>
 public record VariantInput
 {
-    public required string ObjectKeyInStorage { get; init; }
+    public required string FileName { get; init; }
     public List<CpuArchitecture> CpuArchitectures { get; init; } = [CpuArchitecture.Universal];
     public AndroidScreenDensity? ScreenDensity { get; init; }
     public string? MinOsVersion { get; init; }
     public string? Language { get; init; }
-    public long FileSizeBytes { get; init; }
 }

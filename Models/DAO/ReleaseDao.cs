@@ -12,6 +12,9 @@ public record VariantDao
     public string? MinOsVersion { get; init; }
     public string? Language { get; init; }
     public long FileSizeBytes { get; init; }
+    public required string FileName { get; init; }
+    public string? Sha256 { get; init; }
+    public DateTimeOffset UploadedAt { get; init; }
 
     public static readonly Expression<Func<Variant, VariantDao>> MapFromEntity = variant => new VariantDao
     {
@@ -21,7 +24,10 @@ public record VariantDao
         ScreenDensity = variant.ScreenDensity,
         MinOsVersion = variant.MinOsVersion,
         Language = variant.Language,
-        FileSizeBytes = variant.FileSizeBytes
+        FileSizeBytes = variant.FileSizeBytes,
+        FileName = variant.FileName,
+        Sha256 = variant.Sha256,
+        UploadedAt = variant.UploadedAt
     };
 
     public static readonly Func<Variant, VariantDao> FromEntity = MapFromEntity.Compile();
@@ -53,7 +59,10 @@ public record ReleaseDao
             ScreenDensity = v.ScreenDensity,
             MinOsVersion = v.MinOsVersion,
             Language = v.Language,
-            FileSizeBytes = v.FileSizeBytes
+            FileSizeBytes = v.FileSizeBytes,
+            FileName = v.FileName,
+            Sha256 = v.Sha256,
+            UploadedAt = v.UploadedAt
         }).ToList()
     };
 

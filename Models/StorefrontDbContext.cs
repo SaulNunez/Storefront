@@ -43,5 +43,10 @@ public class StorefrontDbContext(DbContextOptions<StorefrontDbContext> options) 
         builder.HasPostgresEnum<TargetPlatform>();
         builder.HasPostgresEnum<CpuArchitecture>();
         builder.HasPostgresEnum<AndroidScreenDensity>();
+
+        // One release per version and platform, so developers can't publish the same version twice.
+        builder.Entity<Release>()
+            .HasIndex(r => new { r.ApplicationId, r.Platform, r.VersionId })
+            .IsUnique();
     }
 }

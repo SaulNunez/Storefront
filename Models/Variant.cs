@@ -19,4 +19,12 @@ public class Variant
     public string? MinOsVersion { get; set; }
     public string? Language { get; set; }
     public long FileSizeBytes { get; set; }
+
+    /// <summary>The file name the developer uploaded, also used as the last segment of the object key.</summary>
+    public string FileName { get; set; } = "";
+
+    /// <summary>Lowercase hex SHA-256 of the uploaded binary, so users can verify their download.</summary>
+    public string? Sha256 { get; set; }
+
+    public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
 }

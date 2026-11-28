@@ -1,12 +1,14 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Storefront.Models.Enums;
 using Storefront.Models.Exceptions;
-using Storefront.Models.Inputs;
 using Storefront.Services;
 
 namespace Storefront.Controllers;
 
+/// <summary>
+/// Public, read-only release listing for the store. Developers manage releases through
+/// <see cref="DeveloperReleasesController"/>.
+/// </summary>
 [ApiController]
 [Route("api/applications/{applicationId:guid}/[controller]")]
 public class ReleasesController(ILogger<ReleasesController> logger, IReleaseService releaseService) : ControllerBase
@@ -27,11 +29,11 @@ public class ReleasesController(ILogger<ReleasesController> logger, IReleaseServ
     }
 
     [HttpGet("{releaseId:guid}")]
-    public async Task<IActionResult> GetRelease(Guid releaseId)
+    public async Task<IActionResult> GetRelease(Guid applicationId, Guid releaseId)
     {
         try
         {
-            var release = await releaseService.GetReleaseAsync(releaseId);
+            var release = await releaseService.GetReleaseAsync(applicationId, releaseId);
             return Ok(release);
         }
         catch (NotFoundException)
@@ -41,42 +43,6 @@ public class ReleasesController(ILogger<ReleasesController> logger, IReleaseServ
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching release {ReleaseId}", releaseId);
-            return StatusCode(500, "An error occurred while processing your request.");
-        }
-    }
-
-    [Authorize(Roles = "Administrator,Developer")]
-    [HttpPost]
-    public async Task<IActionResult> CreateRelease(Guid applicationId, [FromBody] ReleaseInput input)
-    {
-        try
-        {
-            var release = await releaseService.CreateReleaseAsync(applicationId, input);
-            return CreatedAtAction(nameof(GetRelease), new { applicationId, releaseId = release.Id }, release);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error creating release for application {ApplicationId}", applicationId);
-            return StatusCode(500, "An error occurred while processing your request.");
-        }
-    }
-
-    [Authorize(Roles = "Administrator,Developer")]
-    [HttpDelete("{releaseId:guid}")]
-    public async Task<IActionResult> DeleteRelease(Guid releaseId)
-    {
-        try
-        {
-            var deleted = await releaseService.DeleteReleaseAsync(releaseId);
-            return deleted ? NoContent() : NotFound();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error deleting release {ReleaseId}", releaseId);
             return StatusCode(500, "An error occurred while processing your request.");
         }
     }
