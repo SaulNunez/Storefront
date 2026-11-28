@@ -65,13 +65,15 @@ public class ReleaseRepository(StorefrontDbContext dbContext) : IReleaseReposito
 
     public async Task<Variant> CreateVariantAsync(Guid releaseId, Variant variant)
     {
-        var release = await dbContext.Releases
-            .Include(r => r.Variants)
-            .FirstOrDefaultAsync(r => r.Id == releaseId)
-            ?? throw new ArgumentException($"Release with ID {releaseId} not found.", nameof(releaseId));
+        if (!await dbContext.Releases.AnyAsync(r => r.Id == releaseId))
+        {
+            throw new ArgumentException($"Release with ID {releaseId} not found.", nameof(releaseId));
+        }
 
+        // Added directly: the caller may set the Id (it is part of the object key), and EF treats an entity
+        // with a key that is only reached through a navigation as already existing.
         variant.ReleaseId = releaseId;
-        release.Variants.Add(variant);
+        dbContext.Variants.Add(variant);
         await dbContext.SaveChangesAsync();
         return variant;
     }

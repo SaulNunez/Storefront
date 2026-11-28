@@ -118,8 +118,12 @@ never bind an EF entity directly from a request body.
   deriving from `ControllerBase`, returning `Ok(...)`/`Created...`.
   Examples: `DevelopersController` (`api/developers/applications`, the
   developer portal's create/list/get/icon endpoints, owner-scoped),
-  `ReleasesController` (`api/applications/{applicationId:guid}/releases`),
-  `VariantsController` (`api/releases/{releaseId:guid}/variants`),
+  `DeveloperReleasesController`
+  (`api/developers/applications/{applicationId:guid}/releases`, the portal's
+  release CRUD and binary upload, owner-scoped),
+  `ReleasesController` (`api/applications/{applicationId:guid}/releases`) and
+  `VariantsController` (`api/releases/{releaseId:guid}/variants`), which are
+  public and read-only,
   `AppCategoriesController`.
 - **View controllers**: `HomeController`, `ApplicationController`,
   `SubmitController`, deriving from `Controller` and returning `View(...)`,
@@ -132,7 +136,13 @@ never bind an EF entity directly from a request body.
   from the same host and authenticates with the Identity cookie: no CORS, no
   tokens. Signed-out `[ApiController]` requests get 401/403 instead of a login
   redirect (ASP.NET Core 10 default; `ApiAuthenticationTests` guards it).
-  Uploads (icons, later binaries) go through the API, which streams them to S3.
+  Uploads go through the API, which streams them to S3. A binary upload is the
+  raw request body (`POST .../releases/{releaseId}/variants?fileName=...&cpuArchitectures=...`),
+  capped at `ReleaseService.MaxBinaryBytes` (2 GB) by `[RequestSizeLimit]`, and
+  sent to S3 as a multipart upload 16 MB at a time
+  (`ApplicationObjectStorageRepository.UploadBinaryAsync`). Don't use
+  SimpleS3's own `UploadMultipartAsync` on a request body: it reads
+  synchronously, which Kestrel forbids.
 
 Write-endpoints are gated with `[Authorize(Roles = "Administrator,Developer")]`;
 the caller's id comes from `User.FindFirstValue(ClaimTypes.NameIdentifier)`.
@@ -169,8 +179,15 @@ Roles are enabled (`AddRoles<IdentityRole>()`).
   references one. Prefer the shared `CpuArchitecture`/`TargetPlatform` enums for
   new work.
 - Binaries are not stored in the database: `Variant.ObjectKeyInStorage` holds the
-  S3 object key. Icons go to `{applicationId}/listing/icons/store_icon_512.png`
-  in the `application` bucket.
+  S3 object key, `{applicationId}/releases/{releaseId}/{variantId}/{fileName}`
+  in the `application` bucket, uploaded without a public ACL. `ReleaseService`
+  checks each platform's allowed extensions and the file's leading bytes, and
+  records `FileSizeBytes` and `Sha256` while streaming
+  (`Services/BinaryUploadStream.cs`). Deleting a variant or release deletes its
+  objects. Icons go to `{applicationId}/listing/icons/store_icon_512.png` in the
+  same bucket, public-read.
+- Releases are unique per (`ApplicationId`, `Platform`, `VersionId`). Linux
+  releases are rejected for now.
 
 ## Development workflow
 
@@ -243,8 +260,9 @@ Fix them when they are in scope for your task; mention them otherwise.
 3. **`DownloadCount` is never incremented** — there is no download endpoint yet.
 4. **Release/variant submission pages are mockups.** `SubmitController` serves
    `Views/Submit/{Android,Mac,Windows}Release` and `MacVariants`, but their forms
-   post nowhere; binary upload to object storage is not implemented. Only
-   `Submit/Index` (create application) is wired up.
+   post nowhere. Only `Submit/Index` (create application) is wired up. Release
+   management and binary upload exist as an API (`DeveloperReleasesController`)
+   for the Angular portal, which doesn't call it yet.
 5. `AppCategoriesController` has no namespace declaration and derives from
    `Controller` rather than `ControllerBase`.
 

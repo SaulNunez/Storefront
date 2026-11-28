@@ -457,7 +457,8 @@ namespace Storefront.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApplicationId");
+                    b.HasIndex("ApplicationId", "Platform", "VersionId")
+                        .IsUnique();
 
                     b.ToTable("Releases");
                 });
@@ -471,6 +472,10 @@ namespace Storefront.Migrations
                     b.PrimitiveCollection<List<CpuArchitecture>>("CpuArchitectures")
                         .IsRequired()
                         .HasColumnType("cpu_architecture[]");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("bigint");
@@ -490,6 +495,12 @@ namespace Storefront.Migrations
 
                     b.Property<AndroidScreenDensity?>("ScreenDensity")
                         .HasColumnType("android_screen_density");
+
+                    b.Property<string>("Sha256")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

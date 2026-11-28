@@ -38,7 +38,10 @@ public record ApplicationDao
                 ScreenDensity = v.ScreenDensity,
                 MinOsVersion = v.MinOsVersion,
                 Language = v.Language,
-                FileSizeBytes = v.FileSizeBytes
+                FileSizeBytes = v.FileSizeBytes,
+                FileName = v.FileName,
+                Sha256 = v.Sha256,
+                UploadedAt = v.UploadedAt
             }).ToList()
         }).ToList(),
         StoreIcon = application.StoreIconUrl,
