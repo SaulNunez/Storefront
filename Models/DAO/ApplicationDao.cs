@@ -14,6 +14,9 @@ public record ApplicationDao
     public List<ReleaseDao> Releases { get; init; } = [];
     public string? StoreIcon { get; init; }
     public string ElevatorPitch { get; init; }
+    public int CategoryId { get; init; }
+    /// <summary>Null when the category wasn't loaded with the application.</summary>
+    public string? CategoryName { get; init; }
 
     public readonly static Expression<Func<Application, ApplicationDao>> MapFromEntity = application => new ApplicationDao
     {
@@ -21,7 +24,8 @@ public record ApplicationDao
         Name = application.Name,
         Description = application.Description,
         PhotoUrls = application.PhotoUrls,
-        SupportedPlatforms = application.Releases.Select(r => r.Platform).Distinct().ToList(),
+        // Only platforms with an uploaded binary, matching what the Details page offers and the search filter.
+        SupportedPlatforms = application.Releases.Where(r => r.Variants.Any()).Select(r => r.Platform).Distinct().ToList(),
         Releases = application.Releases.Select(r => new ReleaseDao
         {
             Id = r.Id,
@@ -45,7 +49,9 @@ public record ApplicationDao
             }).ToList()
         }).ToList(),
         StoreIcon = application.StoreIconUrl,
-        ElevatorPitch = application.ElevatorPitch
+        ElevatorPitch = application.ElevatorPitch,
+        CategoryId = application.CategoryId,
+        CategoryName = application.Category != null ? application.Category.Name : null
     };
 
     public readonly static Func<Application, ApplicationDao> FromEntity = MapFromEntity.Compile();

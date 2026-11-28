@@ -1,0 +1,28 @@
+@model Storefront.Models.DAO.ApplicationCardDao
+@using Storefront.Models.Enums
+
+<div class="card h-100">
+    <div class="card-body d-flex gap-3">
+        @if (Model.StoreIcon is not null)
+        {
+            <img src="@Model.StoreIcon" alt="" width="64" height="64" class="rounded flex-shrink-0" loading="lazy" />
+        }
+        else
+        {
+            <div class="rounded flex-shrink-0 bg-light border" style="width: 64px; height: 64px;"></div>
+        }
+        <div class="text-break">
+            <h3 class="h6 card-title mb-1">
+                <a asp-controller="Application" asp-action="Details" asp-route-applicationId="@Model.ApplicationId" class="stretched-link text-decoration-none">@Model.Name</a>
+            </h3>
+            <p class="card-text small text-muted mb-2">@Model.ElevatorPitch</p>
+            <div class="mb-1">
+                @foreach (var platform in Model.SupportedPlatforms.Order())
+                {
+                    <span class="badge border text-dark fw-normal me-1">@platform.DisplayName()</span>
+                }
+            </div>
+            <small class="text-muted">@Model.DownloadCount.ToString("N0") @(Model.DownloadCount == 1 ? "download" : "downloads")</small>
+        </div>
+    </div>
+</div>

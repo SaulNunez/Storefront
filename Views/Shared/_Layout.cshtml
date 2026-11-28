@@ -33,8 +33,23 @@
                         }
                     </ul>
                 </div>
-                <form class="d-flex" role="search">
-                    <input class="form-control me-2" type="search" placeholder="Search" aria-label="Search"/>
+                @{
+                    // On the search page, a new search keeps the category, platforms and sort already picked.
+                    var onSearch = Context.Request.Path.StartsWithSegments("/Search");
+                    var query = Context.Request.Query;
+                }
+                <form class="d-flex" role="search" method="get" asp-area="" asp-controller="Search" asp-action="Index">
+                    <input class="form-control me-2" type="search" name="q" value="@(onSearch ? query["q"].ToString() : "")" placeholder="Search apps" aria-label="Search apps"/>
+                    @if (onSearch)
+                    {
+                        @foreach (var key in new[] { "category", "platform", "sort" })
+                        {
+                            @foreach (var value in query[key])
+                            {
+                                <input type="hidden" name="@key" value="@value"/>
+                            }
+                        }
+                    }
                     <button class="btn btn-outline-success" type="submit">Search</button>
                 </form>
             </div>

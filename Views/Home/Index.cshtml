@@ -12,6 +12,7 @@
             <partial name="_ApplicationListItem" Model="app" />
         }
     </div>
+    <p><a asp-controller="Search" asp-action="Index" asp-route-sort="downloads">See all</a></p>
     <h2>New applications</h2>
     <div class="card-deck">
         @foreach (var app in Model.LatestApplications)
@@ -19,4 +20,5 @@
             <partial name="_ApplicationListItem" Model="app" />
         }
     </div>
+    <p><a asp-controller="Search" asp-action="Index" asp-route-sort="newest">See all</a></p>
 </div>

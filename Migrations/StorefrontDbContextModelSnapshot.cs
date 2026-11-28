@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using Storefront.Models;
 using Storefront.Models.Enums;
 
@@ -394,6 +395,12 @@ namespace Storefront.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasComputedColumnSql("setweight(to_tsvector('english', coalesce(\"Name\", '')), 'A') ||\nsetweight(to_tsvector('english', coalesce(\"ElevatorPitch\", '')), 'B') ||\nsetweight(to_tsvector('english', coalesce(\"Description\", '')), 'C')", true);
+
                     b.Property<string>("StoreIconUrl")
                         .HasColumnType("text");
 
@@ -401,7 +408,13 @@ namespace Storefront.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("DownloadCount");
+
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("SearchVector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.ToTable("Applications");
                 });

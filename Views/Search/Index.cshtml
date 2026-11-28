@@ -1,0 +1,154 @@
+@model Storefront.Models.DAO.SearchResultsDao
+@using Storefront.Models.DAO
+@using Storefront.Models.Enums
+@{
+    var filters = Model.Filters;
+    ViewData["Title"] = filters.Text is null ? "Search" : $"Search: {filters.Text}";
+    // Linux isn't offered while Linux releases are rejected.
+    TargetPlatform[] platforms = [TargetPlatform.Windows, TargetPlatform.MacOs, TargetPlatform.Android];
+    var sorts = filters.Text is null
+        ? new[] { SearchSort.Downloads, SearchSort.Newest }
+        : new[] { SearchSort.Relevance, SearchSort.Downloads, SearchSort.Newest };
+    var hasFilters = filters.Text is not null || filters.CategoryId is not null || filters.Platforms.Count > 0;
+}
+
+<form id="search-form" method="get" asp-controller="Search" asp-action="Index">
+    @if (filters.Text is not null)
+    {
+        <input type="hidden" name="q" value="@filters.Text" />
+    }
+    @if (filters.CategoryId is not null)
+    {
+        <input type="hidden" name="category" value="@filters.CategoryId" />
+    }
+
+    <div class="row">
+        <div class="col-md-3 mb-3">
+            <button class="btn btn-outline-secondary d-md-none w-100" type="button" data-bs-toggle="collapse" data-bs-target="#search-filters"
+                    aria-expanded="false" aria-controls="search-filters">
+                Filters
+            </button>
+            <div id="search-filters" class="collapse d-md-block mt-3 mt-md-0">
+                <h2 class="h6 text-muted">Platform</h2>
+                @foreach (var platform in platforms)
+                {
+                    var id = $"platform-{platform.ToString().ToLowerInvariant()}";
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="platform" value="@platform.ToString().ToLowerInvariant()" id="@id"
+                               checked="@filters.Platforms.Contains(platform)" data-autosubmit />
+                        <label class="form-check-label" for="@id">@platform.DisplayName()</label>
+                    </div>
+                }
+                <noscript><button class="btn btn-primary btn-sm mt-2" type="submit">Apply</button></noscript>
+
+                <h2 class="h6 text-muted mt-4">Category</h2>
+                <div class="list-group list-group-flush small">
+                    <a href="@SearchUrl(filters with { CategoryId = null, Page = 1 })"
+                       class="list-group-item list-group-item-action py-1 @(filters.CategoryId is null ? "active" : "")">All categories</a>
+                    @foreach (var category in Model.Categories)
+                    {
+                        <a href="@SearchUrl(filters with { CategoryId = category.Id, Page = 1 })"
+                           class="list-group-item list-group-item-action py-1 @(filters.CategoryId == category.Id ? "active" : "")"
+                           aria-current="@(filters.CategoryId == category.Id ? "true" : null)">@category.Name</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-9">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h1 class="h5 mb-0">
+                    @Model.TotalCount.ToString("N0") @(Model.TotalCount == 1 ? "app" : "apps")
+                    @if (filters.Text is not null)
+                    {
+                        <span class="text-muted fw-normal">for “@filters.Text”</span>
+                    }
+                </h1>
+                <div class="d-flex align-items-center">
+                    <label for="sort" class="me-2 text-nowrap small text-muted">Sort by</label>
+                    <select id="sort" name="sort" class="form-select form-select-sm w-auto" data-autosubmit>
+                        @foreach (var sort in sorts)
+                        {
+                            <option value="@sort.ToString().ToLowerInvariant()" selected="@(sort == filters.Sort)">@SortName(sort)</option>
+                        }
+                    </select>
+                    <noscript><button class="btn btn-primary btn-sm ms-2" type="submit">Apply</button></noscript>
+                </div>
+            </div>
+
+            @if (hasFilters)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    @if (filters.Text is not null)
+                    {
+                        <a href="@SearchUrl(filters with { Text = null, Page = 1 })" class="btn btn-sm btn-outline-primary rounded-pill" aria-label="Remove search text">“@filters.Text” ×</a>
+                    }
+                    @if (Model.CategoryName is not null)
+                    {
+                        <a href="@SearchUrl(filters with { CategoryId = null, Page = 1 })" class="btn btn-sm btn-outline-primary rounded-pill" aria-label="Remove category @Model.CategoryName">@Model.CategoryName ×</a>
+                    }
+                    @foreach (var platform in filters.Platforms)
+                    {
+                        <a href="@SearchUrl(filters with { Platforms = filters.Platforms.Where(p => p != platform).ToList(), Page = 1 })"
+                           class="btn btn-sm btn-outline-primary rounded-pill" aria-label="Remove platform @platform.DisplayName()">@platform.DisplayName() ×</a>
+                    }
+                    <a href="@SearchUrl(new SearchFiltersDao { Sort = filters.Sort })" class="small text-muted">Clear all</a>
+                </div>
+            }
+
+            @if (Model.Results.Count == 0)
+            {
+                <div class="text-center text-muted py-5">
+                    <p class="h5">No apps match</p>
+                    @if (hasFilters)
+                    {
+                        <p>Try removing a filter, or <a href="@SearchUrl(new SearchFiltersDao())">see all apps</a>.</p>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+                    @foreach (var app in Model.Results)
+                    {
+                        <div class="col">
+                            <partial name="_ApplicationCard" model="app" />
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav aria-label="Search result pages" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item @(filters.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@SearchUrl(filters with { Page = filters.Page - 1 })">Previous</a>
+                        </li>
+                        @for (var number = Math.Max(1, filters.Page - 2); number <= Math.Min(Model.TotalPages, filters.Page + 2); number++)
+                        {
+                            <li class="page-item @(number == filters.Page ? "active" : "")" aria-current="@(number == filters.Page ? "page" : null)">
+                                <a class="page-link" href="@SearchUrl(filters with { Page = number })">@number</a>
+                            </li>
+                        }
+                        <li class="page-item @(filters.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@SearchUrl(filters with { Page = filters.Page + 1 })">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</form>
+
+@functions {
+    private string SearchUrl(SearchFiltersDao filters) => Url.Action("Index", "Search") + filters.ToQueryString();
+
+    private static string SortName(SearchSort sort) => sort switch
+    {
+        SearchSort.Relevance => "Best match",
+        SearchSort.Downloads => "Most downloaded",
+        SearchSort.Newest => "Newest",
+        _ => sort.ToString(),
+    };
+}

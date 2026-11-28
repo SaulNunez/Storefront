@@ -48,5 +48,21 @@ public class StorefrontDbContext(DbContextOptions<StorefrontDbContext> options) 
         builder.Entity<Release>()
             .HasIndex(r => new { r.ApplicationId, r.Platform, r.VersionId })
             .IsUnique();
+
+        // English word forms, so "games" finds "game". Name outweighs pitch, which outweighs description.
+        builder.Entity<Application>()
+            .Property(a => a.SearchVector)
+            .HasComputedColumnSql(
+                """
+                setweight(to_tsvector('english', coalesce("Name", '')), 'A') ||
+                setweight(to_tsvector('english', coalesce("ElevatorPitch", '')), 'B') ||
+                setweight(to_tsvector('english', coalesce("Description", '')), 'C')
+                """,
+                stored: true);
+        builder.Entity<Application>()
+            .HasIndex(a => a.SearchVector)
+            .HasMethod("GIN");
+        builder.Entity<Application>()
+            .HasIndex(a => a.DownloadCount);
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using NpgsqlTypes;
 
 namespace Storefront.Models;
 
@@ -19,4 +20,10 @@ public class Application
     public string? StoreIconUrl { get; set; }
     public AppCategories Category { get; set; }
     public int CategoryId { get; set; }
+
+    /// <summary>
+    /// Full-text search over the name, elevator pitch and description, in that order of weight. Postgres computes
+    /// and stores it on every insert and update (see <see cref="StorefrontDbContext"/>); never set it.
+    /// </summary>
+    public NpgsqlTsVector SearchVector { get; set; } = null!;
 }
