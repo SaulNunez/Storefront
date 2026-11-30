@@ -105,6 +105,7 @@ public class ReleaseServiceHarness
         public IQueryable<Application> GetLatestApplications(int maxLength = 10) => throw new NotSupportedException();
         public IQueryable<Application> GetMostPopularApplications(int maxLength = 10) => throw new NotSupportedException();
         public IQueryable<Application> GetApplicationsByDeveloper(string userId, int take = 10, int skip = 0) => throw new NotSupportedException();
+        public IQueryable<Application> SearchApplications(string? text, int? categoryId, IReadOnlyCollection<TargetPlatform> platforms, SearchSort sort) => throw new NotSupportedException();
     }
 
     private sealed class InMemoryReleaseRepository(Application application) : IReleaseRepository

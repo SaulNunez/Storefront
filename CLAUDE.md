@@ -134,7 +134,7 @@ never bind an EF entity directly from a request body.
   public and read-only,
   `AppCategoriesController`.
 - **View controllers**: `HomeController`, `ApplicationController`,
-  `SubmitController`, deriving from `Controller` and returning `View(...)`,
+  `SubmitController`, `SearchController`, deriving from `Controller` and returning `View(...)`,
   served by the conventional route `{controller=Home}/{action=Index}/{id?}`.
   Exception: `ApplicationController.Details` is attribute-routed to the site
   root as `/{applicationId:guid}`. View controllers map errors to
@@ -199,6 +199,13 @@ Roles are enabled (`AddRoles<IdentityRole>()`).
   neither). The Details page links the newest release with binaries per platform.
   Icons go to `{applicationId}/listing/icons/store_icon_512.png` in the
   same bucket, public-read.
+- Store search (`GET /Search?q=&category=&platform=&sort=&page=`) is all query
+  string, so every result list is a link. `Application.SearchVector` is a stored
+  generated `tsvector` (English config, name > pitch > description) with a GIN
+  index; never set it. A platform counts as supported only when a release on it
+  has at least one uploaded variant, for both the filter and
+  `SupportedPlatforms`. `ApplicationService.NormalizeSearch` drops values the
+  store can't search by instead of returning an error.
 - Releases are unique per (`ApplicationId`, `Platform`, `VersionId`). Linux
   releases are rejected for now.
 

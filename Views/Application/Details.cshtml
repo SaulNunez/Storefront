@@ -17,6 +17,10 @@
     <div class="container">
         <h1 class="display-4">@Model.Name</h1>
         <p class="lead">@Model.ElevatorPitch</p>
+        @if (Model.CategoryName is not null)
+        {
+            <p><a asp-controller="Search" asp-action="Index" asp-route-category="@Model.CategoryId" class="badge bg-secondary text-decoration-none">@Model.CategoryName</a></p>
+        }
         @if (downloads.Count > 0)
         {
             <a class="btn btn-primary btn-lg" href="#downloads" role="button">Download</a>
@@ -35,7 +39,7 @@
         }
         @foreach (var release in downloads)
         {
-            <h3 class="h5">@PlatformName(release.Platform) <small class="text-muted">version @release.VersionId</small></h3>
+            <h3 class="h5">@release.Platform.DisplayName() <small class="text-muted">version @release.VersionId</small></h3>
             <div class="list-group mb-3">
                 @* Current 64-bit builds first, then older and narrower ones. *@
                 @foreach (var variant in release.Variants
@@ -65,12 +69,6 @@
 </div>
 
 @functions {
-    private static string PlatformName(TargetPlatform platform) => platform switch
-    {
-        TargetPlatform.MacOs => "Mac",
-        _ => platform.ToString(),
-    };
-
     /// <summary>The same names the developer portal gives its upload slots.</summary>
     private static string VariantLabel(TargetPlatform platform, VariantDao variant)
     {

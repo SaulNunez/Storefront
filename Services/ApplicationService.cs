@@ -18,6 +18,7 @@ public interface IApplicationService
     Task<List<ApplicationDao>> GetDeveloperApplications(string userId, int take = 10, int skip = 0);
     ApplicationDao GetDeveloperApplication(Guid applicationId, string userId);
     Task<ApplicationDao> UploadApplicationIcon(Guid applicationId, string userId, Stream stream, string contentType);
+    Task<SearchResultsDao> SearchApplications(SearchInput input);
 }
 
 public class ApplicationService(
@@ -27,6 +28,10 @@ public class ApplicationService(
     IConfiguration configuration) : IApplicationService
 {
     private const string ApplicationBucket = "application";
+
+    public const int SearchPageSize = 24;
+    public const int MaxSearchTextLength = 100;
+    private const int MaxSearchPage = 10_000;
 
     public ApplicationDao GetApplication(Guid id)
     {
@@ -97,6 +102,62 @@ public class ApplicationService(
         // The object key never changes, so a version query string makes browsers and CDNs pick up a replaced icon.
         application.StoreIconUrl = $"{publicUrl}/{objectKey}?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
         return ApplicationDao.FromEntity(applicationRepository.UpdateApplication(application));
+    }
+
+    public async Task<SearchResultsDao> SearchApplications(SearchInput input)
+    {
+        var categories = await appCategoryRepository.GetAllAppCategories().Select(AppCategoriesDao.MapFromEntity).ToListAsync();
+        var filters = NormalizeSearch(input, categories.Select(c => c.Id).ToHashSet());
+
+        var matches = applicationRepository.SearchApplications(filters.Text, filters.CategoryId, filters.Platforms, filters.Sort);
+        var totalCount = await matches.CountAsync();
+        var results = await matches
+            .Skip((filters.Page - 1) * SearchPageSize)
+            .Take(SearchPageSize)
+            .Select(ApplicationCardDao.MapFromEntity)
+            .ToListAsync();
+
+        return new SearchResultsDao
+        {
+            Filters = filters,
+            Results = results,
+            TotalCount = totalCount,
+            PageSize = SearchPageSize,
+            Categories = categories,
+        };
+    }
+
+    /// <summary>
+    /// Cleans up a search from the query string. Anything the store can't search by is dropped rather than
+    /// refused, since these come from links people share and edit: unknown categories, Linux (no Linux
+    /// releases are accepted yet), relevance without text, and pages out of range.
+    /// </summary>
+    public static SearchFiltersDao NormalizeSearch(SearchInput input, IReadOnlySet<int> categoryIds)
+    {
+        var text = input.Q?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            text = null;
+        }
+        else if (text.Length > MaxSearchTextLength)
+        {
+            text = text[..MaxSearchTextLength].TrimEnd();
+        }
+
+        var filters = new SearchFiltersDao
+        {
+            Text = text,
+            CategoryId = input.Category is int id && categoryIds.Contains(id) ? id : null,
+            Platforms = input.Platform.Where(p => p != TargetPlatform.Linux).Distinct().Order().ToList(),
+            Page = Math.Clamp(input.Page ?? 1, 1, MaxSearchPage),
+        };
+
+        var sort = input.Sort ?? filters.DefaultSort;
+        if (sort == SearchSort.Relevance && text is null)
+        {
+            sort = SearchSort.Downloads;
+        }
+        return filters with { Sort = sort };
     }
 
     /// <summary>
